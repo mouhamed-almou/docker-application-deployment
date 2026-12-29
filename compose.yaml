@@ -1,0 +1,119 @@
+name: deployment-status
+
+services:
+  backend:
+    image: deployment-status-backend:0.1.0
+
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "3000"
+
+    expose:
+      - "3000"
+
+    restart: unless-stopped
+
+    read_only: true
+
+    security_opt:
+      - no-new-privileges:true
+
+    cap_drop:
+      - ALL
+
+    mem_limit: 256m
+    cpus: 1.0
+    pids_limit: 100
+
+    stop_grace_period: 15s
+
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >
+          fetch('http://127.0.0.1:3000/health')
+          .then(async response => {
+            const data = await response.json();
+            if (!response.ok || data.status !== 'healthy')
+              process.exit(1);
+          })
+          .catch(() => process.exit(1))
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+    networks:
+      - application
+
+  frontend:
+    image: deployment-status-frontend:0.1.0
+
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+
+    depends_on:
+      backend:
+        condition: service_healthy
+
+    ports:
+      - "127.0.0.1:8081:8080"
+
+    restart: unless-stopped
+
+    read_only: true
+
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+
+    security_opt:
+      - no-new-privileges:true
+
+    cap_drop:
+      - ALL
+
+    mem_limit: 128m
+    cpus: 1.0
+    pids_limit: 100
+
+    stop_grace_period: 15s
+
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - -fsS
+        - --max-time
+        - "3"
+        - http://127.0.0.1:8080/nginx-health
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+    networks:
+      - application
+
+networks:
+  application:
+    driver: bridge

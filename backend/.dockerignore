@@ -1,0 +1,20 @@
+# Exclude all files by default.
+**
+
+# Include only files needed to build the application.
+!package.json
+!package-lock.json
+!tsconfig.json
+!src/
+!src/**/*.ts
+
+# Exclude local configuration and sensitive files.
+**/.env
+**/.env.*
+**/.npmrc
+**/*.pem
+**/*.key
+**/*.log
+**/node_modules/
+**/dist/
+**/coverage/

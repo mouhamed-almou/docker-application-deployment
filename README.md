@@ -125,8 +125,8 @@ See [CHANGELOG.md](CHANGELOG.md) for the project history.
 
 **Mouhamed Almou Inguidazane**
 
-GitHub: [mouhamed-almou](https://github.com/mouhamed-almou)
-
+GitHub:   [mouhamed-almou](https://github.com/mouhamed-almou)
+LinkedIn: [LinkedIn](https://www.linkedin.com/in/almou-inguidazane-mouhamed)
 ## License
 
 This project is distributed under the [MIT License](LICENSE).

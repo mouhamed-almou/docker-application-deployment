@@ -1,0 +1,337 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend | Node.js 24
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Display runtime versions
+        run: |
+          node --version
+          npm --version
+
+      - name: Install dependencies
+        run: npm ci --no-fund --no-audit
+
+      - name: Check dependency vulnerabilities
+        run: npm audit --audit-level=high
+
+      - name: Validate TypeScript
+        run: npm run typecheck
+
+      - name: Build backend
+        run: npm run build
+
+      - name: Run backend automated tests
+        run: npm test -- --test-reporter=spec
+
+      - name: Verify compiled backend
+        run: |
+          test -s dist/app.js
+          test -s dist/server.js
+          node --check dist/app.js
+          node --check dist/server.js
+
+  frontend:
+    name: Frontend | React and TypeScript
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --no-fund --no-audit
+
+      - name: Check dependency vulnerabilities
+        run: npm audit --audit-level=high
+
+      - name: Run frontend automated tests
+        run: |
+          node --experimental-strip-types \
+            --test \
+            --test-reporter=spec \
+            tests/*.test.mjs
+
+      - name: Typecheck and build frontend
+        run: npm run build
+
+      - name: Verify frontend production assets
+        run: |
+          test -s dist/index.html
+          test -d dist/assets
+
+          find dist/assets -type f -name '*.js' | grep -q .
+          find dist/assets -type f -name '*.css' | grep -q .
+
+          if find dist -type f -name '*.map' | grep -q .; then
+            echo "Unexpected source maps."
+            exit 1
+          fi
+
+          du -sh dist
+
+  docker-validation:
+    name: Docker | Configuration validation
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Display Docker versions
+        run: |
+          docker version
+          docker compose version
+          docker buildx version
+
+      - name: Validate backend Dockerfile
+        run: |
+          docker buildx build \
+            --check \
+            --file backend/Dockerfile \
+            backend
+
+      - name: Validate frontend Dockerfile
+        run: |
+          docker buildx build \
+            --check \
+            --file frontend/Dockerfile \
+            frontend
+
+      - name: Validate Docker Compose
+        run: |
+          docker compose config --quiet
+          docker compose config --services
+          docker compose config --images
+
+  integration:
+    name: Docker | Integration and security
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+
+    needs:
+      - backend
+      - frontend
+      - docker-validation
+
+    env:
+      COMPOSE_PROJECT_NAME: dashboard-ci
+      BASE_URL: http://127.0.0.1:8081
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build production Docker images
+        run: docker compose build
+
+      - name: Start application stack
+        run: |
+          docker compose up \
+            --detach \
+            --no-build \
+            --wait \
+            --wait-timeout 120
+
+          docker compose ps
+
+      - name: Validate container health
+        run: |
+          set -euo pipefail
+
+          for service in backend frontend; do
+            id="$(docker compose ps -q "$service")"
+
+            test -n "$id"
+
+            health="$(docker inspect \
+              --format '{{.State.Health.Status}}' "$id")"
+
+            test "$health" = "healthy"
+
+            echo "$service: HEALTHY"
+          done
+
+      - name: Validate HTTP endpoints
+        run: |
+          set -euo pipefail
+
+          for endpoint in / /nginx-health /health /api/info /api/status; do
+            status="$(curl --silent --show-error \
+              --max-time 10 \
+              --output /dev/null \
+              --write-out '%{http_code}' \
+              "$BASE_URL$endpoint")"
+
+            echo "$endpoint HTTP $status"
+
+            test "$status" = "200"
+          done
+
+      - name: Validate API response contracts
+        run: |
+          set -euo pipefail
+
+          curl -fsS --max-time 10 "$BASE_URL/health" |
+            jq -e '.status == "healthy"'
+
+          curl -fsS --max-time 10 "$BASE_URL/api/info" |
+            jq -e '
+              .name == "deployment-status-dashboard" and
+              .environment == "production" and
+              (.version | type == "string") and
+              (.nodeVersion | startswith("v24."))
+            '
+
+          curl -fsS --max-time 10 "$BASE_URL/api/status" |
+            jq -e '
+              (.hostname | type == "string") and
+              (.uptime | type == "number") and
+              .uptime >= 0 and
+              (.timestamp | type == "string")
+            '
+
+          status="$(curl --silent --show-error \
+            --max-time 10 \
+            --output /tmp/api-error.json \
+            --write-out '%{http_code}' \
+            "$BASE_URL/api/missing")"
+
+          test "$status" = "404"
+
+          jq -e '.status == 404 and .error == "Not Found"' \
+            /tmp/api-error.json
+
+      - name: Validate frontend and reverse proxy
+        run: |
+          set -euo pipefail
+
+          curl -fsS --max-time 10 "$BASE_URL/" \
+            --output /tmp/dashboard.html
+
+          grep -Fq "Deployment Status Dashboard" \
+            /tmp/dashboard.html
+
+          grep -Fq "/assets/" /tmp/dashboard.html
+
+          test "$(curl -fsS --max-time 10 \
+            "$BASE_URL/nginx-health")" = "healthy"
+
+          docker compose exec -T frontend \
+            curl -fsS --max-time 10 http://backend:3000/health |
+            jq -e '.status == "healthy"'
+
+      - name: Validate container security and resource limits
+        run: |
+          set -euo pipefail
+
+          for service in backend frontend; do
+            id="$(docker compose ps -q "$service")"
+
+            test -n "$id"
+
+            uid="$(docker compose exec -T "$service" id -u)"
+
+            test "$uid" -ne 0
+
+            docker inspect "$id" |
+              jq -e '
+                .[0] |
+                .HostConfig.ReadonlyRootfs == true and
+                .HostConfig.Privileged == false and
+                (.HostConfig.CapDrop | index("ALL") != null) and
+                (.HostConfig.SecurityOpt |
+                  any(startswith("no-new-privileges"))) and
+                .HostConfig.Memory > 0 and
+                .HostConfig.NanoCpus > 0 and
+                .HostConfig.PidsLimit == 100 and
+                .HostConfig.RestartPolicy.Name == "unless-stopped" and
+                .HostConfig.LogConfig.Config["max-size"] == "10m" and
+                .HostConfig.LogConfig.Config["max-file"] == "3"
+              '
+
+            echo "$service runtime checks: PASSED"
+          done
+
+      - name: Verify network isolation
+        run: |
+          set -euo pipefail
+
+          backend="$(docker compose ps -q backend)"
+          frontend="$(docker compose ps -q frontend)"
+
+          test -z "$(docker port "$backend")"
+
+          test "$(docker port "$frontend" 8080/tcp)" \
+            = "127.0.0.1:8081"
+
+          echo "Backend host port isolation: PASSED"
+          echo "Frontend loopback binding: PASSED"
+
+      - name: Collect failure diagnostics
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --no-color --tail 100
+
+      - name: Clean up CI containers
+        if: always()
+        run: |
+          docker compose down \
+            --volumes \
+            --remove-orphans \
+            --timeout 15

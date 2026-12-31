@@ -1,6 +1,6 @@
 {
   "name": "deployment-status-dashboard",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "A lightweight deployment status dashboard for containerized Node.js applications.",
   "type": "module",

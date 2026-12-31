@@ -69,7 +69,7 @@ Example response — HTTP 200
 ```json
 {
   "name": "deployment-status-dashboard",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "environment": "production",
   "nodeVersion": "v24.24.0"
 }

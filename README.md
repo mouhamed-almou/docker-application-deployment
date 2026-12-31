@@ -1,5 +1,7 @@
 # Docker Application Deployment
 
+[![CI](https://github.com/mouhamed-almou/docker-application-deployment/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mouhamed-almou/docker-application-deployment/actions/workflows/ci.yml)
+
 A Docker deployment project for a Node.js application using Docker
 Compose, Nginx, container health checks, and automated deployment
 verification.

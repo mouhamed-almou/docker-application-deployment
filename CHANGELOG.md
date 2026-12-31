@@ -7,6 +7,8 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-31
+
 ### Added
 
 - Initial implementation of the Deployment Status Dashboard.
@@ -41,4 +43,5 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - Dependency auditing in continuous integration.
 - Read-only repository contents permissions for CI.
 
-[Unreleased]: https://github.com/mouhamed-almou/docker-application-deployment/commits/main/
+[Unreleased]: https://github.com/mouhamed-almou/docker-application-deployment/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/mouhamed-almou/docker-application-deployment/releases/tag/v1.0.0

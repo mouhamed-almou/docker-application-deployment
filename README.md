@@ -1,6 +1,7 @@
 # Docker Application Deployment
 
 [![CI](https://github.com/mouhamed-almou/docker-application-deployment/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mouhamed-almou/docker-application-deployment/actions/workflows/ci.yml)
+![Version](https://img.shields.io/badge/version-1.0.0-2ea44f)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat&logo=docker&logoColor=white)
 ![Node.js](https://img.shields.io/badge/Node.js-24-339933?style=flat&logo=nodedotjs&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat&logo=typescript&logoColor=white)

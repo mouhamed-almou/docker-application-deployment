@@ -2,7 +2,7 @@ name: deployment-status
 
 services:
   backend:
-    image: deployment-status-backend:0.1.0
+    image: deployment-status-backend:1.0.0
 
     build:
       context: ./backend
@@ -60,7 +60,7 @@ services:
       - application
 
   frontend:
-    image: deployment-status-frontend:0.1.0
+    image: deployment-status-frontend:1.0.0
 
     build:
       context: ./frontend

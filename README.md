@@ -390,6 +390,11 @@ is available through the workflow badge.
 ## Documentation
 
 - [Application architecture](docs/architecture.md)
+- [Deployment guide](docs/deployment.md)
+- [REST API reference](docs/api.md)
+- [Continuous integration](docs/ci.md)
+- [Container security](docs/security.md)
+- [Troubleshooting guide](docs/troubleshooting.md)
 - [Dashboard screenshots](docs/screenshots/)
 - [CI workflow](.github/workflows/ci.yml)
 - [Changelog](CHANGELOG.md)
